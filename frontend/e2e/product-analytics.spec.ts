@@ -52,6 +52,7 @@ test('PostHog starts by default in the dashboard, sends sanitized actions, and r
   await page.getByLabel('Slide URL').fill('https://example.com/private-deck?secret=123')
   await page.getByRole('button', { name: 'Publish Session' }).click()
   await expect(page.getByRole('heading', { name: 'Secret analytics test title' })).toBeVisible()
+  const publicSession = await page.getByLabel('Public Session link').inputValue()
   await expect.poll(() => captured.some(event => event.event === 'session_detail_viewed')).toBe(true)
   expect(captured.some(event => ['session_created', 'session_updated', 'session_deleted'].includes(event.event))).toBe(false)
   expect(captured.every(event => event.properties.source === 'browser')).toBe(true)
@@ -89,7 +90,7 @@ test('PostHog starts by default in the dashboard, sends sanitized actions, and r
 
   // Even a previously accepted browser sends no PostHog requests on public pages.
   await page.evaluate(() => localStorage.setItem('exitslide:product-analytics:v1', 'accepted'))
-  await page.goto('/')
-  await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible()
+  await page.goto(publicSession)
+  await expect(page.getByRole('link', { name: /Get slides/ })).toBeVisible()
   expect(requests).toHaveLength(count)
 })
