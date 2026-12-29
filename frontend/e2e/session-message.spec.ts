@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 test('a speaker can publish, edit, and clear a safely rendered attendee message', async ({ page, browser, baseURL }) => {
-  await page.context().addCookies([{ name: 'exitslide-test-user', value: 'user_first', url: baseURL! }])
+  await page.context().addCookies([{ name: 'exitslide-test-user', value: 'user_second', url: baseURL! }])
   const attendee = await browser.newPage({ viewport: { width: 375, height: 812 } })
   await attendee.route('https://static.cloudflareinsights.com/**', route => route.abort())
   try {
