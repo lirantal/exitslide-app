@@ -1,7 +1,17 @@
 import { engagementCountrySchema, type EngagementRange, type EngagementReport } from '@exitslide/contracts'
-import { and, desc, eq, gte, isNotNull, lte, sql } from 'drizzle-orm'
+import { and, desc, eq, gte, inArray, isNotNull, lte, sql } from 'drizzle-orm'
 import type { DrizzleD1Database } from 'drizzle-orm/d1'
 import { engagementEvents } from './schema'
+
+const counts = {
+  visits: sql<number>`count(*) filter (where ${engagementEvents.type} = 'visit')`,
+  slideClicks: sql<number>`count(*) filter (where ${engagementEvents.type} = 'slide_click')`,
+}
+
+export function getSessionEngagementTotals(db: DrizzleD1Database, ids: string[]) {
+  return db.select({ id: engagementEvents.sessionId, ...counts }).from(engagementEvents)
+    .where(inArray(engagementEvents.sessionId, ids)).groupBy(engagementEvents.sessionId)
+}
 
 export async function recordEngagement(
   db: D1Database, sessionId: string, type: typeof engagementEvents.$inferInsert.type, attribution?: string,
@@ -27,10 +37,6 @@ export async function getEngagementReport(
     to ? lte(engagementEvents.createdAt, to + 'T23:59:59.999Z') : undefined,
   )
   const date = sql<string>`substr(${engagementEvents.createdAt}, 1, 10)`
-  const counts = {
-    visits: sql<number>`count(*) filter (where ${engagementEvents.type} = 'visit')`,
-    slideClicks: sql<number>`count(*) filter (where ${engagementEvents.type} = 'slide_click')`,
-  }
   const [days, countries] = await db.batch([
     db.select({ date, ...counts }).from(engagementEvents).where(scope).groupBy(date).orderBy(desc(date)),
     db.select({ country: sql<string>`${engagementEvents.country}`, ...counts })
