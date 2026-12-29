@@ -3,8 +3,16 @@ import { sampleSessionId } from '../../preview/fixtures'
 import { Wordmark } from '../components/wordmark'
 import { buttonVariants } from '../components/ui/button'
 import { WebAnalytics } from '../components/web-analytics'
+import { getSocialOrigin, socialMetadata } from '../social-metadata'
 
 export const Route = createFileRoute('/')({
+  loader: () => getSocialOrigin(),
+  head: ({ loaderData: origin }) => origin ? { meta: socialMetadata(
+    'ExitSlide speaker app',
+    'Sign in to share your slides and see feedback from your audience.',
+    origin + '/social-speaker.png',
+    'ExitSlide speaker dashboard for sharing slides and viewing audience feedback',
+  ) } : {},
   validateSearch: (search: Record<string, unknown>) =>
     search.auth === 'failed' ? { auth: 'failed' as const } : {},
   component: Home,
