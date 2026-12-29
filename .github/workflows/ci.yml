@@ -91,6 +91,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Build production Workers
+        env:
+          EXITSLIDE_ABUSE_MODE: ${{ vars.EXITSLIDE_ABUSE_MODE }}
         run: |
           pnpm --filter @exitslide/backend exec vite build --mode release
           pnpm --filter @exitslide/frontend exec vite build --mode release

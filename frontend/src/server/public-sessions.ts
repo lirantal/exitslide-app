@@ -1,8 +1,8 @@
 import { analyticsContextSchema, publicSessionSchema, ratingInputSchema, sessionIdSchema, type RatingInput, type AnalyticsContext } from '@exitslide/contracts'
 import { createServerFn } from '@tanstack/react-start'
-import { getRequest } from '@tanstack/react-start/server'
+import { getRequest, setResponseHeader, setResponseStatus } from '@tanstack/react-start/server'
 import { requestBackend } from './backend'
-import { sendRating } from './rating-delivery'
+import { ratingRetryAfter, sendRating } from './rating-delivery'
 
 export const loadPublicSession = createServerFn({ method: 'GET' })
   .validator((value: unknown) => sessionIdSchema.parse(value))
@@ -16,6 +16,11 @@ export const submitRating = createServerFn({ method: 'POST' })
     rating: ratingInputSchema.parse(value.rating),
     analytics: analyticsContextSchema.optional().parse(value.analytics),
   }))
-  .handler(({ data, context }) => sendRating(
-    context, data.id, getRequest().headers.get('CF-Connecting-IP') ?? 'unknown', data.rating, data.analytics,
-  ))
+  .handler(async ({ data, context }) => {
+    const result = await sendRating(context, data.id, getRequest().headers.get('CF-Connecting-IP') ?? 'unknown', data.rating, data.analytics)
+    if (!result.ok && result.status === 429) {
+      setResponseStatus(429)
+      setResponseHeader('Retry-After', String(ratingRetryAfter))
+    }
+    return result
+  })

@@ -3,10 +3,12 @@ import {
   analyticsDistinctIdHeader, analyticsSessionIdHeader, type AnalyticsContext,
   engagementHeader,
 } from '@exitslide/contracts'
+import type { PublicProtection, RateLimiter } from './public-protection'
 
 export interface WorkerContext {
   backend: { fetch(request: Request): Promise<Response> }
-  ratingLimiter: { limit(options: { key: string }): Promise<{ success: boolean }> }
+  ratingLimiter: RateLimiter
+  publicProtection?: PublicProtection
   publicSessionVisit?: { id: string; attribution: string }
 }
 
