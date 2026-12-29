@@ -21,7 +21,7 @@ publicSessionRoutes.get('/:id', async (context) => {
   const session = await getPublicSession(drizzle(context.env.DB), id.data)
   if (!session) return context.json({ message: 'Session unavailable.' }, 404)
   await recordEngagement(context.env.DB, id.data, 'visit', context.req.header(engagementHeader))
-  return context.json(session)
+  return context.json(context.req.query('includeMessage') === '1' ? session : { title: session.title })
 })
 
 publicSessionRoutes.get('/:id/slides', async (context) => {

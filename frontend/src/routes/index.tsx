@@ -1,13 +1,17 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 import { sampleSessionId } from '../../preview/fixtures'
 import { getSocialOrigin, socialMetadata } from '../social-metadata'
 import { Wordmark } from '../components/wordmark'
 import { buttonVariants } from '../components/ui/button'
 import { WebAnalytics } from '../components/web-analytics'
+import { isSignedIn } from '../server/auth'
 
 export const Route = createFileRoute('/')({
   validateSearch: (search: Record<string, unknown>) =>
     search.auth === 'failed' ? { auth: 'failed' as const } : {},
+  beforeLoad: async () => {
+    if (await isSignedIn()) throw redirect({ to: '/dashboard', search: {} })
+  },
   component: Home,
   loader: () => getSocialOrigin(),
   head: ({ loaderData: origin }) => origin ? { meta: socialMetadata(

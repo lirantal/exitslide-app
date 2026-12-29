@@ -6,7 +6,12 @@ export const authkitMiddleware = () => createMiddleware().server(({ next }) => n
 export const getAuth = createServerFn({ method: 'GET' }).handler(async () => {
   const { getCookie } = await import('@tanstack/react-start/server')
   const actor = getCookie('exitslide-test-user')
-  return { user: actor === 'user_first' || actor === 'user_second' ? { id: actor } : null }
+  const user = actor === 'user_first'
+    ? { id: actor, email: 'speaker-one@example.com', firstName: 'Speaker', lastName: 'One' }
+    : actor === 'user_second'
+      ? { id: actor, email: 'speaker-two@example.com', firstName: 'Speaker', lastName: 'Two' }
+      : null
+  return { user }
 })
 
 export const getSignInUrl = async () => '/'

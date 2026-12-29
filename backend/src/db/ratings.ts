@@ -1,8 +1,16 @@
 import type { RatingInput } from '@exitslide/contracts'
-import { and, desc, eq, lt, or } from 'drizzle-orm'
+import { and, count, desc, eq, inArray, lt, or, sql } from 'drizzle-orm'
 import type { DrizzleD1Database } from 'drizzle-orm/d1'
 import { ratings } from './schema'
 import { pageSize } from './sessions'
+
+export function getSessionRatingTotals(db: DrizzleD1Database, ids: string[]) {
+  return db.select({
+    id: ratings.sessionId,
+    count: count(),
+    average: sql<number>`avg(${ratings.score})`,
+  }).from(ratings).where(inArray(ratings.sessionId, ids)).groupBy(ratings.sessionId)
+}
 
 export async function saveRating(db: D1Database, id: string, input: RatingInput) {
   const [insert, read] = await db.batch<{ score: number }>([

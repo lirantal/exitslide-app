@@ -1,6 +1,6 @@
 import type { RatingInput } from '@exitslide/contracts'
 import { useServerFn } from '@tanstack/react-start'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { submitRating } from '../server/public-sessions'
 import { Button } from './ui/button'
 import { serverAnalyticsContext } from '../analytics/product-analytics'
@@ -21,15 +21,13 @@ export function RatingForm({ sessionId }: { sessionId: string }) {
 
   useEffect(() => setReady(true), [])
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!ready || !selected || busy.current || state.kind === 'saved' || state.kind === 'unavailable') return
-    attempt.current ??= { score: selected, submissionId: crypto.randomUUID() }
+  async function submit(rating: RatingInput) {
+    if (busy.current) return
     busy.current = true
     setState({ kind: 'sending' })
 
     try {
-      const result = await send({ data: { id: sessionId, rating: attempt.current, analytics: serverAnalyticsContext() } })
+      const result = await send({ data: { id: sessionId, rating, analytics: serverAnalyticsContext() } })
       if (result.ok) setState({ kind: 'saved' })
       else if (result.status === 404 || result.status === 409) {
         setState({ kind: 'unavailable', message: result.message })
@@ -41,34 +39,39 @@ export function RatingForm({ sessionId }: { sessionId: string }) {
     }
   }
 
-  const finished = state.kind === 'saved' || state.kind === 'unavailable'
+  function choose(score: number) {
+    if (!ready || attempt.current) return
+    const rating = { score, submissionId: crypto.randomUUID() }
+    attempt.current = rating
+    setSelected(score)
+    void submit(rating)
+  }
+
   return (
-    <form method="post" onSubmit={submit} className="surface grid gap-4 p-4 sm:p-5">
+    <div className="surface grid gap-4 p-4 sm:p-5">
       <fieldset disabled={!ready || state.kind !== 'ready'} className="min-w-0">
-        <legend className="mb-3 text-lg font-semibold">Rate this Session <span className="text-sm font-normal text-slate-600">(optional)</span></legend>
+        <legend className="mb-3 text-lg font-semibold">Rate this Session</legend>
         <div className="grid grid-cols-[repeat(auto-fit,minmax(2.75rem,1fr))] gap-1.5">
           {[1, 2, 3, 4, 5].map(score => (
-            <label key={score} className="has-enabled:cursor-pointer">
-              <input type="radio" name="rating" value={score} checked={selected === score}
-                onChange={() => setSelected(score)} className="peer sr-only"
-                aria-label={score === 1 ? '1 star' : score + ' stars'} />
-              <span aria-hidden="true" className={
-                'grid min-h-11 place-items-center rounded-lg border text-2xl peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring ' +
+            <button key={score} type="button" onClick={() => choose(score)}
+              aria-label={score === 1 ? '1 star' : score + ' stars'} aria-pressed={selected === score}
+              className={
+                'grid min-h-11 place-items-center rounded-lg border text-2xl enabled:cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ' +
                 ((selected ?? 0) >= score ? 'border-amber-500 bg-amber-50 text-amber-800' : 'border-border bg-slate-50 text-slate-600')
-              }>{(selected ?? 0) >= score ? '★' : '☆'}</span>
-            </label>
+              }><span aria-hidden="true">{(selected ?? 0) >= score ? '★' : '☆'}</span></button>
           ))}
         </div>
       </fieldset>
-      {state.kind === 'saved' && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 font-medium text-emerald-900">Thanks for your feedback.</p>}
+      <p role="status" className={state.kind === 'saved' ? 'rounded-lg bg-emerald-50 px-3 py-2 font-medium text-emerald-900' : 'empty:sr-only'}>
+        {state.kind === 'sending' && 'Saving your rating…'}
+        {state.kind === 'saved' && 'Thanks for your feedback.'}
+      </p>
       {(state.kind === 'retry' || state.kind === 'unavailable') && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{state.message}</p>}
-      {!finished && (
-        <div>
-          <Button type="submit" variant="outline" className="min-h-11 w-full" disabled={!selected || state.kind === 'sending'}>
-            {state.kind === 'sending' ? 'Submitting…' : state.kind === 'retry' ? 'Retry rating' : 'Submit rating'}
-          </Button>
-        </div>
+      {state.kind === 'retry' && (
+        <Button type="button" variant="outline" className="w-full" onClick={() => {
+          if (attempt.current) void submit(attempt.current)
+        }}>Retry rating</Button>
       )}
-    </form>
+    </div>
   )
 }

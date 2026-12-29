@@ -36,6 +36,14 @@ export const sessionSchema = sessionInputSchema.extend({
   createdAt: z.iso.datetime(),
 })
 
+export const sessionMessageLimit = 1500
+const storedSessionMessage = z.string().max(sessionMessageLimit).nullable().optional()
+export const sessionWithMessageInputSchema = sessionInputSchema.extend({
+  message: z.string().max(sessionMessageLimit, 'Use 1,500 characters or fewer.').trim()
+    .transform(value => value || null).nullable().optional(),
+})
+export const sessionWithMessageSchema = sessionSchema.extend({ message: storedSessionMessage })
+
 export const sessionPageSchema = z.strictObject({
   items: z.array(sessionSchema),
   nextCursor: sessionIdSchema.nullable(),
@@ -46,8 +54,10 @@ export const apiErrorSchema = z.strictObject({
 })
 
 export type SessionInput = z.infer<typeof sessionInputSchema>
+export type SessionWithMessageInput = z.infer<typeof sessionWithMessageInputSchema>
 
 export const publicSessionSchema = sessionInputSchema.pick({ title: true })
+export const publicSessionWithMessageSchema = publicSessionSchema.extend({ message: storedSessionMessage })
 
 // Set by the frontend Worker for eligible public navigations.
 export const engagementHeader = 'X-ExitSlide-Engagement'
@@ -62,6 +72,17 @@ export type EngagementRange = z.infer<typeof engagementRangeSchema>
 const engagementCountsSchema = z.strictObject({
   visits: z.number().int().nonnegative(),
   slideClicks: z.number().int().nonnegative(),
+})
+export const sessionSummaryPageSchema = sessionPageSchema.extend({
+  items: z.array(sessionSchema.extend({
+    metrics: z.strictObject({
+      ratings: z.strictObject({
+        count: z.number().int().nonnegative(),
+        average: z.number().min(1).max(5).nullable(),
+      }).nullable(),
+      engagement: engagementCountsSchema.nullable(),
+    }),
+  })),
 })
 export const engagementReportSchema = z.strictObject({
   totals: engagementCountsSchema,
@@ -83,7 +104,7 @@ export const ratingPageSchema = z.strictObject({
 export type RatingInput = z.infer<typeof ratingInputSchema>
 export type Session = z.infer<typeof sessionSchema>
 export type SessionPage = z.infer<typeof sessionPageSchema>
-export type PublicSession = z.infer<typeof publicSessionSchema>
+export type PublicSession = z.infer<typeof publicSessionWithMessageSchema>
 export type RatingPage = z.infer<typeof ratingPageSchema>
 
 export const ratingSavedSchema = z.strictObject({ status: z.literal('saved') })
