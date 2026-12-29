@@ -1,4 +1,4 @@
-import type { SessionInput } from '@exitslide/contracts'
+import type { SessionWithMessageInput } from '@exitslide/contracts'
 import { and, desc, eq, lt, or } from 'drizzle-orm'
 import type { DrizzleD1Database } from 'drizzle-orm/d1'
 import { sessionLinks, sessions } from './schema'
@@ -9,11 +9,12 @@ const sessionFields = {
   slideUrl: sessions.slideUrl,
   createdAt: sessions.createdAt,
 }
+const details = { ...sessionFields, message: sessions.message }
 
 export const pageSize = 20
 
 export function getPublicSession(db: DrizzleD1Database, id: string) {
-  return db.select({ title: sessions.title }).from(sessions).where(eq(sessions.id, id)).get()
+  return db.select({ title: sessions.title, message: sessions.message }).from(sessions).where(eq(sessions.id, id)).get()
 }
 
 export function getSlideDestination(db: DrizzleD1Database, id: string) {
@@ -21,7 +22,7 @@ export function getSlideDestination(db: DrizzleD1Database, id: string) {
 }
 
 export async function getSession(db: DrizzleD1Database, owner: string, id: string) {
-  return db.select(sessionFields).from(sessions)
+  return db.select(details).from(sessions)
     .where(and(eq(sessions.ownerId, owner), eq(sessions.id, id))).get()
 }
 
@@ -41,8 +42,8 @@ export async function listSessions(db: DrizzleD1Database, owner: string, cursor?
   return { items, nextCursor: rows.length > pageSize ? items[pageSize - 1].id : null }
 }
 
-export async function createSession(db: DrizzleD1Database, owner: string, input: SessionInput) {
-  const session = { ...input, id: crypto.randomUUID(), createdAt: new Date().toISOString() }
+export async function createSession(db: DrizzleD1Database, owner: string, input: SessionWithMessageInput) {
+  const session = { ...input, message: input.message ?? null, id: crypto.randomUUID(), createdAt: new Date().toISOString() }
   await db.batch([
     db.insert(sessionLinks).values({ id: session.id }),
     db.insert(sessions).values({ ...session, ownerId: owner }),
@@ -50,9 +51,9 @@ export async function createSession(db: DrizzleD1Database, owner: string, input:
   return session
 }
 
-export async function updateSession(db: DrizzleD1Database, owner: string, id: string, input: SessionInput) {
+export async function updateSession(db: DrizzleD1Database, owner: string, id: string, input: SessionWithMessageInput) {
   return db.update(sessions).set(input)
-    .where(and(eq(sessions.ownerId, owner), eq(sessions.id, id))).returning(sessionFields).get()
+    .where(and(eq(sessions.ownerId, owner), eq(sessions.id, id))).returning(details).get()
 }
 
 export async function retireSession(db: DrizzleD1Database, owner: string, id: string) {

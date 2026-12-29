@@ -61,13 +61,33 @@ test('scopes reads and mutations to the owner and keeps the same ID and ratings 
   }
 })
 
+test('stores an optional bounded message and preserves it for legacy edits', async () => {
+  const owner = 'user_message'
+  const session = await create(owner)
+  const detail = path + '/' + session.id + '?includeMessage=1'
+  const publicPath = '/public/sessions/' + session.id
+  const payload = { title: session.title, slideUrl: host }
+  expect(await (await request(detail, owner)).json()).toEqual({ ...session, message: null })
+  expect((await request(detail, owner, 'PATCH', { ...payload, message: 'a'.repeat(1501) })).status).toBe(422)
+  expect((await request(detail, 'user_other', 'PATCH', { ...payload, message: 'Other text' })).status).toBe(404)
+  const message = 'Thanks for joining!\n\nSlides are linked above.'
+  expect((await request(detail, owner, 'PATCH', { ...payload, message })).status).toBe(200)
+  expect(await (await request(path + '/' + session.id, owner, 'PATCH', { ...payload, title: 'Edited' })).json())
+    .toEqual({ ...session, title: 'Edited' })
+  expect(await (await request(publicPath + '?includeMessage=1')).json()).toEqual({ title: 'Edited', message })
+  expect(await (await request(publicPath)).json()).toEqual({ title: 'Edited' })
+  expect((await request(detail, owner, 'PATCH', { ...payload, message: '   ' })).status).toBe(200)
+  expect(await (await request(publicPath + '?includeMessage=1')).json()).toEqual({ title: session.title, message: null })
+})
+
 test('pages deterministically over timestamps shared by multiple Sessions', async () => {
   const owner = 'user_paging'
   const timestamp = '2025-06-01T12:00:00.000Z'
   const ids = Array.from({ length: 21 }, () => crypto.randomUUID()).sort().reverse()
   await database().batch(ids.flatMap(id => [
     database().prepare('INSERT INTO session_links VALUES (?)').bind(id),
-    database().prepare('INSERT INTO sessions VALUES (?, ?, ?, ?, ?)').bind(id, owner, 'Session', host, timestamp),
+    database().prepare('INSERT INTO sessions (id, owner_id, title, slide_url, created_at) VALUES (?, ?, ?, ?, ?)')
+      .bind(id, owner, 'Session', host, timestamp),
   ]))
   const first = sessionPageSchema.parse(await (await request(path, owner)).json())
   expect(first.items.map(item => item.id)).toEqual(ids.slice(0, 20))

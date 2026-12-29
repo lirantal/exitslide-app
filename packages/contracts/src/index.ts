@@ -36,6 +36,14 @@ export const sessionSchema = sessionInputSchema.extend({
   createdAt: z.iso.datetime(),
 })
 
+export const sessionMessageLimit = 1500
+const storedSessionMessage = z.string().max(sessionMessageLimit).nullable().optional()
+export const sessionWithMessageInputSchema = sessionInputSchema.extend({
+  message: z.string().max(sessionMessageLimit, 'Use 1,500 characters or fewer.').trim()
+    .transform(value => value || null).nullable().optional(),
+})
+export const sessionWithMessageSchema = sessionSchema.extend({ message: storedSessionMessage })
+
 export const sessionPageSchema = z.strictObject({
   items: z.array(sessionSchema),
   nextCursor: sessionIdSchema.nullable(),
@@ -46,8 +54,10 @@ export const apiErrorSchema = z.strictObject({
 })
 
 export type SessionInput = z.infer<typeof sessionInputSchema>
+export type SessionWithMessageInput = z.infer<typeof sessionWithMessageInputSchema>
 
 export const publicSessionSchema = sessionInputSchema.pick({ title: true })
+export const publicSessionWithMessageSchema = publicSessionSchema.extend({ message: storedSessionMessage })
 
 // Set by the frontend Worker for eligible public navigations.
 export const engagementHeader = 'X-ExitSlide-Engagement'

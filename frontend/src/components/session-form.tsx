@@ -1,17 +1,17 @@
-import { sessionInputSchema, type SessionInput } from '@exitslide/contracts'
+import { sessionMessageLimit, sessionWithMessageInputSchema, type SessionWithMessageInput } from '@exitslide/contracts'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Button } from './ui/button'
 
-type SessionField = keyof SessionInput
+type SessionField = keyof SessionWithMessageInput
 
 export function SessionForm({
   initial = { title: '', slideUrl: '' },
   label,
   onSave,
 }: {
-  initial?: SessionInput
+  initial?: SessionWithMessageInput
   label: string
-  onSave(input: SessionInput): Promise<string | undefined>
+  onSave(input: SessionWithMessageInput): Promise<string | undefined>
 }) {
   const fieldId = useId()
   const [ready, setReady] = useState(false)
@@ -19,7 +19,7 @@ export function SessionForm({
   const [message, setMessage] = useState('')
   const [saved, setSaved] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<SessionField, string>>>({})
-  const fieldToFocus = useRef<HTMLInputElement | null>(null)
+  const fieldToFocus = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null)
 
   useEffect(() => setReady(true), [])
   useEffect(() => {
@@ -27,8 +27,8 @@ export function SessionForm({
     fieldToFocus.current = null
   }, [fieldErrors])
 
-  function clearFieldError(field: SessionField, event: FormEvent<HTMLInputElement>) {
-    if (fieldErrors[field] && sessionInputSchema.shape[field].safeParse(event.currentTarget.value).success) {
+  function clearFieldError(field: SessionField, event: FormEvent<HTMLInputElement | HTMLTextAreaElement>) {
+    if (fieldErrors[field] && sessionWithMessageInputSchema.shape[field].safeParse(event.currentTarget.value).success) {
       setFieldErrors(errors => ({ ...errors, [field]: undefined }))
     }
   }
@@ -37,9 +37,10 @@ export function SessionForm({
     event.preventDefault()
     if (!ready || pending) return
     const fields = new FormData(event.currentTarget)
-    const input = sessionInputSchema.safeParse({
+    const input = sessionWithMessageInputSchema.safeParse({
       title: fields.get('title'),
       slideUrl: fields.get('slideUrl'),
+      message: fields.get('message'),
     })
     setSaved(false)
     setMessage('')
@@ -48,9 +49,10 @@ export function SessionForm({
       const slideUrl = input.error.issues.some(issue => issue.path[0] === 'slideUrl')
         ? 'Enter a valid HTTPS slide URL without embedded credentials.'
         : undefined
-      const firstInvalid = event.currentTarget.elements.namedItem(title ? 'title' : 'slideUrl')
-      if (firstInvalid instanceof HTMLInputElement) fieldToFocus.current = firstInvalid
-      setFieldErrors({ title, slideUrl })
+      const message = input.error.issues.find(issue => issue.path[0] === 'message')?.message
+      const firstInvalid = event.currentTarget.elements.namedItem(title ? 'title' : slideUrl ? 'slideUrl' : 'message')
+      if (firstInvalid instanceof HTMLInputElement || firstInvalid instanceof HTMLTextAreaElement) fieldToFocus.current = firstInvalid
+      setFieldErrors({ title, slideUrl, message })
       return
     }
 
@@ -85,6 +87,16 @@ export function SessionForm({
           aria-describedby={fieldErrors.slideUrl ? fieldId + '-url-error' : undefined}
           onInput={event => clearFieldError('slideUrl', event)} />
         {fieldErrors.slideUrl && <p id={fieldId + '-url-error'} className="text-red-700">{fieldErrors.slideUrl}</p>}
+      </div>
+      <div className="grid gap-1.5 text-sm">
+        <label htmlFor={fieldId + '-message'} className="font-medium">Public message (optional)</label>
+        <p id={fieldId + '-message-help'} className="text-slate-600">Up to 1,500 characters. Any message or contact details you add are visible to everyone with the session link.</p>
+        <textarea id={fieldId + '-message'} name="message" rows={4} maxLength={sessionMessageLimit}
+          defaultValue={initial.message ?? ''}
+          aria-invalid={fieldErrors.message ? true : undefined}
+          aria-describedby={fieldId + '-message-help' + (fieldErrors.message ? ' ' + fieldId + '-message-error' : '')}
+          onInput={event => clearFieldError('message', event)} />
+        {fieldErrors.message && <p id={fieldId + '-message-error'} className="text-red-700">{fieldErrors.message}</p>}
       </div>
       <div><Button type="submit" disabled={!ready || pending}>{pending ? 'Saving…' : label}</Button></div>
       {message && <p role="alert" className="text-sm text-red-700">{message}</p>}
