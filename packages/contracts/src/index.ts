@@ -93,7 +93,7 @@ export const ratingPageSchema = z.strictObject({
 export type RatingInput = z.infer<typeof ratingInputSchema>
 export type Session = z.infer<typeof sessionSchema>
 export type SessionPage = z.infer<typeof sessionPageSchema>
-export type PublicSession = z.infer<typeof publicSessionSchema>
+export type PublicSession = z.infer<typeof publicSessionWithMessageSchema>
 export type RatingPage = z.infer<typeof ratingPageSchema>
 
 export const ratingSavedSchema = z.strictObject({ status: z.literal('saved') })
