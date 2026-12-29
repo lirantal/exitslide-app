@@ -51,6 +51,7 @@ test('speaker shares slides, receives one retried rating, edits and retires the 
     expect(publicResponse?.headers()['cache-control']).toBe('no-store')
     expect(await publicResponse?.text()).not.toContain('https://example.com/slides')
     await expect(publicPage.getByRole('link', { name: /Get slides/ })).toHaveAttribute('href', slidesPath)
+    await expect(publicPage.getByRole('group', { name: 'Rate this Session', exact: true })).toBeVisible()
     await expect(publicPage.getByRole('button', { name: 'Submit rating' })).toBeDisabled()
     expect((await attendee.request.get(url, { headers: { 'Sec-Purpose': 'prefetch' } })).ok()).toBe(true)
     const bot = await attendee.request.get(slidesPath, {

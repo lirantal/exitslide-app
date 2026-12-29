@@ -45,7 +45,7 @@ export function RatingForm({ sessionId }: { sessionId: string }) {
   return (
     <form method="post" onSubmit={submit} className="surface grid gap-4 p-4 sm:p-5">
       <fieldset disabled={!ready || state.kind !== 'ready'} className="min-w-0">
-        <legend className="mb-3 text-lg font-semibold">Rate this Session <span className="text-sm font-normal text-slate-600">(optional)</span></legend>
+        <legend className="mb-3 text-lg font-semibold">Rate this Session</legend>
         <div className="grid grid-cols-[repeat(auto-fit,minmax(2.75rem,1fr))] gap-1.5">
           {[1, 2, 3, 4, 5].map(score => (
             <label key={score} className="has-enabled:cursor-pointer">
