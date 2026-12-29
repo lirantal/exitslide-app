@@ -2,6 +2,7 @@ import { sessionIdSchema } from '@exitslide/contracts'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { buttonVariants } from '../components/ui/button'
 import { listSessions } from '../server/sessions'
+import { DashboardHeading, DashboardLoading } from '../components/dashboard-heading'
 
 export const Route = createFileRoute('/dashboard/')({
   validateSearch: (search: Record<string, unknown>): { cursor?: string } => {
@@ -10,6 +11,7 @@ export const Route = createFileRoute('/dashboard/')({
   },
   loaderDeps: ({ search }) => ({ cursor: search.cursor }),
   loader: ({ deps }) => listSessions({ data: deps.cursor }),
+  pendingComponent: DashboardLoading,
   component: SessionList,
 })
 
@@ -19,13 +21,8 @@ function SessionList() {
 
   return (
     <section className="grid gap-5 sm:gap-7">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Speaker dashboard</h1>
-          <p className="mt-1 text-slate-600">Manage session links and see audience feedback.</p>
-        </div>
-        <Link to="/dashboard/new" className={buttonVariants({ className: 'min-h-11 w-full sm:w-auto' })}>New Session</Link>
-      </div>
+      <DashboardHeading title="Speaker dashboard" description="Manage session links and see audience feedback."
+        action={<Link to="/dashboard/new" className={buttonVariants({ className: 'w-full sm:w-auto' })}>New Session</Link>} />
       <section className="surface overflow-hidden" aria-labelledby="sessions-heading">
         <h2 id="sessions-heading" className="border-b border-border px-4 py-3.5 text-lg font-semibold sm:px-6">Sessions</h2>
         {!page.ok ? <p role="alert" className="p-4 text-red-700 sm:p-6">{page.message}</p>

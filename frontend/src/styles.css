@@ -56,6 +56,20 @@ input:not([type="radio"]):not([type="checkbox"]), textarea {
     @apply rounded-sm font-medium text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring;
   }
 
+  .speaker-nav-link {
+    @apply flex min-h-11 items-center rounded-lg border-s-4 border-transparent px-3 py-2 text-sm font-medium text-slate-700 hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring;
+  }
+
+  .speaker-nav-link[aria-current] {
+    @apply border-primary bg-accent font-semibold text-primary;
+  }
+
+  @media (forced-colors: active) {
+    .speaker-nav-link[aria-current] {
+      border-inline-start-color: Highlight;
+    }
+  }
+
   .surface {
     @apply min-w-0 rounded-2xl border border-border bg-background shadow-surface;
   }

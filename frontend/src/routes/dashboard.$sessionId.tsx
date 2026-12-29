@@ -8,6 +8,7 @@ import { deleteSession, listRatings, loadEngagement, loadSession, updateSession 
 import { EngagementReportPanel } from '../components/engagement-report'
 import type { Result } from '../server/backend'
 import { captureProductEvent, serverAnalyticsContext } from '../analytics/product-analytics'
+import { DashboardHeading, DashboardLoading } from '../components/dashboard-heading'
 
 export const Route = createFileRoute('/dashboard/$sessionId')({
   head: () => ({ meta: [{ title: 'Session details | ExitSlide' }] }),
@@ -29,6 +30,7 @@ export const Route = createFileRoute('/dashboard/$sessionId')({
     ])
     return { details, feedback, engagement }
   },
+  pendingComponent: DashboardLoading,
   component: SessionDetail,
 })
 
@@ -43,8 +45,12 @@ function SessionDetail() {
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState('')
 
-  if (!data) return <p role="alert">Session unavailable.</p>
-  if (!data.details.ok) return <p role="alert">{data.details.message}</p>
+  if (!data || !data.details.ok) return (
+    <div className="surface grid justify-items-start gap-3 p-4 sm:p-6">
+      <p role="alert" className="text-red-700">{data?.details.ok === false ? data.details.message : 'Session unavailable.'}</p>
+      <Link to="/dashboard" search={{}} className="app-link text-sm">All sessions</Link>
+    </div>
+  )
   const { session, publicUrl } = data.details.data
   const feedback = data.feedback
 
@@ -83,9 +89,9 @@ function SessionDetail() {
     <section className="grid gap-5 sm:gap-6">
       <div className="grid justify-items-start gap-3">
         <Link to="/dashboard" search={{}} className="app-link text-sm">All sessions</Link>
-        <h1 className="text-3xl font-bold tracking-tight [overflow-wrap:anywhere] sm:text-4xl">{session.title}</h1>
+        <DashboardHeading title={session.title} />
       </div>
-      <div className="grid items-start gap-4 md:grid-cols-2 md:gap-5">
+      <div className="grid items-start gap-4 lg:grid-cols-2 lg:gap-5">
         <section className="surface grid gap-4 p-4 sm:p-6" aria-labelledby="share-heading">
           <h2 id="share-heading" className="text-xl font-semibold tracking-tight">Share session</h2>
           <div className="grid gap-1.5">
