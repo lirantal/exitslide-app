@@ -30,21 +30,23 @@ export async function socialCardResponse(request: Request, backend: WorkerContex
     const title = result.data.title.replace(/\s+/gu, ' ')
     const fontSize = title.length <= 44 ? 76 : title.length <= 90 ? 62 : 44
     const card = await ImageResponse.async(
-      <div style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%', padding: '66px 76px',
-        justifyContent: 'space-between', backgroundColor: '#19244e', color: '#fff', fontFamily: 'Noto Sans' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 18, fontSize: 34 }}>
-          <div style={{ display: 'flex', width: 47, height: 47, borderRadius: 12, border: '3px solid #d8dfff',
-            justifyContent: 'flex-end', alignItems: 'flex-end', padding: 5 }}>
-            <div style={{ width: 17, height: 17, borderRadius: 4, backgroundColor: '#d8dfff' }} />
+      <div style={{ display: 'flex', width: '100%', height: '100%', backgroundColor: '#19244e', color: '#fff', fontFamily: 'Noto Sans' }}>
+        <div style={{ display: 'flex', position: 'absolute', top: 66, bottom: 66, left: 76, right: 76,
+          flexDirection: 'column', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 18, fontSize: 34 }}>
+            <div style={{ display: 'flex', width: 47, height: 47, borderRadius: 12, border: '3px solid #d8dfff',
+              justifyContent: 'flex-end', alignItems: 'flex-end', padding: 5 }}>
+              <div style={{ width: 17, height: 17, borderRadius: 4, backgroundColor: '#d8dfff' }} />
+            </div>
+            ExitSlide
           </div>
-          ExitSlide
-        </div>
-        <div style={{ display: 'flex', fontSize, lineHeight: 1.15, overflowWrap: 'break-word', maxWidth: 1048 }}>
-          {title}
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 18, fontSize: 28, color: '#d8dfff' }}>
-          <div style={{ width: 42, height: 3, backgroundColor: '#d8dfff' }} />
-          Session slides and feedback
+          <div style={{ display: 'flex', fontSize, lineHeight: 1.15, overflowWrap: 'break-word', maxWidth: 1048 }}>
+            {title}
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 18, fontSize: 28, color: '#d8dfff' }}>
+            <div style={{ width: 42, height: 3, backgroundColor: '#d8dfff' }} />
+            Session slides and feedback
+          </div>
         </div>
       </div>,
       { width: socialWidth, height: socialHeight, headers: noStore },
