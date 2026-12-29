@@ -1,4 +1,4 @@
-import { sessionIdSchema } from '@exitslide/contracts'
+import { sessionIdSchema, type PublicSession } from '@exitslide/contracts'
 import { createFileRoute, Link, notFound, useRouter } from '@tanstack/react-router'
 import { RatingForm } from '../components/rating-form'
 import { SessionMessage } from '../components/session-message'
@@ -7,21 +7,33 @@ import { Wordmark } from '../components/wordmark'
 import { loadPublicSession } from '../server/public-sessions'
 import type { ReactNode } from 'react'
 import { WebAnalytics } from '../components/web-analytics'
+import { getSocialOrigin, socialMetadata } from '../social-metadata'
+import type { Result } from '../server/backend'
+
+type AttendeePageData = Result<PublicSession> & { origin: string }
 
 export const Route = createFileRoute('/s/$sessionId')({
-  head: () => ({ meta: [{ title: 'Session slides and feedback | ExitSlide' }] }),
   staleTime: 0,
   preloadStaleTime: 0,
   loader: {
     staleReloadMode: 'blocking',
-    handler: async ({ params }) => {
+    handler: async ({ params }): Promise<AttendeePageData> => {
       const parsed = sessionIdSchema.safeParse(params.sessionId)
       if (!parsed.success) throw notFound()
       const result = await loadPublicSession({ data: parsed.data })
       if (!result.ok && result.status === 404) throw notFound()
-      return result
+      return { ...result, origin: await getSocialOrigin() }
     },
   },
+  head: ({ loaderData, params }) => ({ meta: [
+    { title: 'Session slides and feedback | ExitSlide' },
+    ...(loaderData?.ok ? socialMetadata(
+      loaderData.data.title,
+      'Get the slides and leave a quick rating for this ExitSlide session.',
+      loaderData.origin + '/s/' + params.sessionId + '/card.png',
+      'ExitSlide session card for ' + loaderData.data.title,
+    ) : []),
+  ] }),
   component: PublicSessionPage,
   notFoundComponent: UnavailableSession,
 })

@@ -1,6 +1,7 @@
 import handler from '@tanstack/react-start/server-entry'
 import { createFixtures, dataCookie, isSpeaker, previewCookie, speakerCookie } from './fixtures'
 import { publicSessionVisit, slideRedirect } from '../src/server/engagement'
+import { signInLinkPreview, socialCardResponse } from '../src/server/social-card'
 
 const responseHeaders = {
   'Cache-Control': 'no-store',
@@ -21,7 +22,7 @@ export default {
       return Response.json({ service: 'exitslide-pr-preview', status: 'ok' }, { headers: responseHeaders })
     }
     if (request.method === 'GET' && (url.pathname === '/sign-in' || url.pathname === '/sign-up')) {
-      return changeSpeaker('/dashboard', 'user_first')
+      return signInLinkPreview(request) ?? changeSpeaker('/dashboard', 'user_first')
     }
     if (request.method === 'POST' && url.pathname === '/__preview/speaker') {
       if (request.headers.get('Origin') !== url.origin) {
@@ -37,7 +38,8 @@ export default {
     }
 
     const fixtures = createFixtures(request)
-    const response = await slideRedirect(request, fixtures) ?? await handler.fetch(request, { context: {
+    const response = await slideRedirect(request, fixtures) ?? await socialCardResponse(request, fixtures)
+      ?? await handler.fetch(request, { context: {
       backend: fixtures,
       ratingLimiter: { limit: async () => ({ success: true }) },
       publicSessionVisit: publicSessionVisit(request),

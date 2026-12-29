@@ -3,7 +3,7 @@ type Environment = {
 }
 
 export default {
-  fetch(request: Request, env: Environment): Promise<Response> | Response {
+  async fetch(request: Request, env: Environment): Promise<Response> {
     const url = new URL(request.url)
     if (url.hostname === 'www.exitslide.top') {
       url.protocol = 'https:'
@@ -12,6 +12,12 @@ export default {
       return Response.redirect(url, 308)
     }
 
-    return env.ASSETS.fetch(request)
+    const response = await env.ASSETS.fetch(request)
+    if (import.meta.env.MODE === 'pr-preview' && response.headers.get('Content-Type')?.includes('text/html')) {
+      return new HTMLRewriter().on('meta[property="og:image"]', {
+        element(element) { element.setAttribute('content', new URL('/social-website.png', url.origin).href) },
+      }).transform(response)
+    }
+    return response
   },
 }
