@@ -1,15 +1,9 @@
 import { createFileRoute, Link, Outlet, redirect } from '@tanstack/react-router'
-import { createServerFn } from '@tanstack/react-start'
-import { getAuth } from '@workos/authkit-tanstack-react-start'
 import { Button } from '../components/ui/button'
 import { Wordmark } from '../components/wordmark'
 import { ProductAnalytics } from '../components/product-analytics'
 import { clearAnalyticsOnSignOut } from '../analytics/product-analytics'
-
-const isSignedIn = createServerFn({ method: 'GET' }).handler(async () => {
-  const { user } = await getAuth()
-  return Boolean(user)
-})
+import { isSignedIn } from '../server/auth'
 
 export const Route = createFileRoute('/dashboard')({
   head: () => ({ meta: [{ title: 'Speaker dashboard | ExitSlide' }] }),
