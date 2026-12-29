@@ -1,11 +1,12 @@
-import { createFileRoute, Link, Outlet, redirect, useRouterState } from '@tanstack/react-router'
+import { createFileRoute, Link, Outlet, redirect } from '@tanstack/react-router'
 import { createServerFn } from '@tanstack/react-start'
 import { getAuth } from '@workos/authkit-tanstack-react-start'
 import { Button } from '../components/ui/button'
 import { Wordmark } from '../components/wordmark'
+import { useRouterState } from '@tanstack/react-router'
+import { useEffect, useId, useRef, useState } from 'react'
 import { ProductAnalytics } from '../components/product-analytics'
 import { clearAnalyticsOnSignOut } from '../analytics/product-analytics'
-import { useEffect, useId, useRef, useState } from 'react'
 
 const isSignedIn = createServerFn({ method: 'GET' }).handler(async () => {
   const { user } = await getAuth()
