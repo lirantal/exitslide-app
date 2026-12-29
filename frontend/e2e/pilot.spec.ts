@@ -44,6 +44,7 @@ test('speaker shares slides, receives one retried rating, edits and retires the 
     await expect(outsider.getByRole('heading', { name: 'Engagement' })).toHaveCount(0)
     await outsider.goto(url)
     await expect(outsider).toHaveTitle('Session slides and feedback | ExitSlide')
+    await expect(outsider.getByRole('group', { name: 'Rate this Session', exact: true })).toBeVisible()
     await expect(outsider.getByRole('link', { name: /Get slides/ })).toBeVisible()
 
     const publicPage = await attendee.newPage()
