@@ -71,7 +71,7 @@ export const sessionSummaryPageSchema = sessionPageSchema.extend({
         average: z.number().min(1).max(5).nullable(),
       }).nullable(),
       engagement: engagementCountsSchema.nullable(),
-    }).optional(),
+    }),
   })),
 })
 export const engagementReportSchema = z.strictObject({

@@ -1,9 +1,10 @@
-import { analyticsContextSchema, deleteSessionInputSchema, engagementRangeSchema, engagementReportSchema, ratingPageSchema, sessionIdSchema, sessionInputSchema, sessionSchema, sessionSummaryPageSchema, type EngagementRange } from '@exitslide/contracts'
+import { analyticsContextSchema, deleteSessionInputSchema, engagementRangeSchema, engagementReportSchema, ratingPageSchema, sessionIdSchema, sessionInputSchema, sessionPageSchema, sessionSchema, type EngagementRange } from '@exitslide/contracts'
 import { redirect } from '@tanstack/react-router'
 import { createServerFn } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
 import { getAuth } from '@workos/authkit-tanstack-react-start'
 import { requestBackend } from './backend'
+import { sessionSummaryPageSchema } from '@exitslide/contracts'
 
 async function requireOwner() {
   const { user } = await getAuth()
@@ -14,12 +15,18 @@ async function requireOwner() {
 const sessionPath = (id: string) => '/sessions/' + id
 const withCursor = (path: string, cursor?: string) => cursor ? path + '?cursor=' + cursor : path
 
+// A frontend rollback or a partially deployed stack can still receive the original list response.
+const dashboardPageSchema = sessionSummaryPageSchema.or(sessionPageSchema.transform(page => ({
+  ...page,
+  items: page.items.map(session => ({ ...session, metrics: { ratings: null, engagement: null } })),
+})))
+
 export const listSessions = createServerFn({ method: 'GET' })
   .validator((value: unknown) => sessionIdSchema.optional().parse(value))
   .handler(async ({ data, context }) => {
     const query = new URLSearchParams({ summary: '1' })
     if (data) query.set('cursor', data)
-    return requestBackend(context.backend, '/sessions?' + query, sessionSummaryPageSchema, { owner: await requireOwner() })
+    return requestBackend(context.backend, '/sessions?' + query, dashboardPageSchema, { owner: await requireOwner() })
   })
 
 export const loadSession = createServerFn({ method: 'GET' })
