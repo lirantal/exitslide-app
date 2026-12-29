@@ -3,10 +3,15 @@ import type { WorkerContext } from './server/backend'
 import { signInLinkPreview, socialCardResponse } from './server/social-card'
 import handler from '@tanstack/react-start/server-entry'
 import { publicSessionVisit, slideRedirect } from './server/engagement'
+import type { AbuseDataset, PublicProtection, RateLimiter } from './server/public-protection'
 
 interface Env {
   BACKEND: WorkerContext['backend']
   RATING_RATE_LIMIT: WorkerContext['ratingLimiter']
+  RATING_SESSION_LIMIT: RateLimiter
+  ENGAGEMENT_LIMIT: RateLimiter
+  ABUSE_DATASET?: AbuseDataset
+  ABUSE_MODE: PublicProtection['mode']
   WORKOS_CLIENT_ID?: string
   WORKOS_REDIRECT_URI?: string
   WORKOS_COOKIE_PASSWORD?: string
@@ -30,7 +35,13 @@ export default {
       return Response.json({ status: 'unavailable' }, { status: 503, headers: noStore })
     }
 
-    const slides = await slideRedirect(request, env.BACKEND)
+    const publicProtection = {
+      mode: env.ABUSE_MODE,
+      ratingSessions: env.RATING_SESSION_LIMIT,
+      navigation: env.ENGAGEMENT_LIMIT,
+      dataset: env.ABUSE_DATASET,
+    }
+    const slides = await slideRedirect(request, env.BACKEND, publicProtection)
     if (slides) return slides
 
     const socialResponse = signInLinkPreview(request) ?? await socialCardResponse(request, env.BACKEND)
@@ -46,7 +57,8 @@ export default {
     const response = await handler.fetch(request, { context: {
       backend: env.BACKEND,
       ratingLimiter: env.RATING_RATE_LIMIT,
-      publicSessionVisit: publicSessionVisit(request),
+      publicProtection,
+      publicSessionVisit: await publicSessionVisit(request, publicProtection),
     } })
     const headers = new Headers(response.headers)
     headers.set('Cache-Control', 'no-store')

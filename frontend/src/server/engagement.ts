@@ -1,5 +1,6 @@
 import { engagementCountrySchema, engagementHeader, sessionIdSchema } from '@exitslide/contracts'
 import type { WorkerContext } from './backend'
+import { checkLimit, recordLimit, type PublicProtection, type PublicSurface } from './public-protection'
 
 type EdgeRequest = Request & { cf?: { country?: string; botManagement?: { verifiedBot?: boolean } } }
 
@@ -16,14 +17,27 @@ function navigationAttribution(request: EdgeRequest) {
   return engagementCountrySchema.safeParse(request.cf?.country).data ?? 'unknown'
 }
 
-export function publicSessionVisit(request: Request) {
+async function recordableNavigation(request: Request, id: string, surface: Exclude<PublicSurface, 'ratings'>, protection?: PublicProtection) {
+  const attribution = navigationAttribution(request)
+  if (!attribution || !protection) return attribution
+
+  const result = await checkLimit(protection.navigation, surface + ':' + id)
+  if (result === 'allowed') return attribution
+  const enforcing = protection.mode === 'enforce'
+  recordLimit(protection, surface, enforcing ? result : 'observe_' + result)
+  // Skip the write if the counter is unavailable, but still serve the destination.
+  if (result === 'unavailable' || enforcing) return undefined
+  return attribution
+}
+
+export async function publicSessionVisit(request: Request, protection?: PublicProtection) {
   const path = new URL(request.url).pathname
   const id = sessionIdSchema.safeParse(/^\/s\/([^/]+)\/?$/.exec(path)?.[1]).data
-  const attribution = id && navigationAttribution(request)
+  const attribution = id && await recordableNavigation(request, id, 'session_views', protection)
   return id && attribution ? { id, attribution } : undefined
 }
 
-export async function slideRedirect(request: Request, backend: WorkerContext['backend']) {
+export async function slideRedirect(request: Request, backend: WorkerContext['backend'], protection?: PublicProtection) {
   const path = new URL(request.url).pathname
   const match = /^\/s\/([^/]+)\/slides\/?$/.exec(path)
   if (!match) return
@@ -37,7 +51,7 @@ export async function slideRedirect(request: Request, backend: WorkerContext['ba
   if (!id) return new Response(body('Session unavailable.'), { status: 404, headers })
 
   try {
-    const attribution = navigationAttribution(request)
+    const attribution = await recordableNavigation(request, id, 'slide_clicks', protection)
     const response = await backend.fetch(new Request('https://exitslide-backend/public/sessions/' + id + '/slides', {
       redirect: 'manual',
       headers: attribution ? { [engagementHeader]: attribution } : undefined,

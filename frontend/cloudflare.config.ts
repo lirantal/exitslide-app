@@ -1,4 +1,5 @@
 import { bindings, defineConfig } from 'cf/config'
+import { env } from 'node:process'
 
 export default defineConfig(({ isPreview, mode }) => {
   const fixturePreview = mode === 'pr-preview'
@@ -42,6 +43,16 @@ export default defineConfig(({ isPreview, mode }) => {
           namespace: release ? '584231905' : '584231906',
           simple: { limit: 300, period: 60 },
         }),
+        RATING_SESSION_LIMIT: bindings.rateLimit({
+          namespace: release ? '584231907' : '584231908',
+          simple: { limit: 900, period: 60 },
+        }),
+        ENGAGEMENT_LIMIT: bindings.rateLimit({
+          namespace: release ? '584231909' : '584231910',
+          simple: { limit: 1500, period: 60 },
+        }),
+        ABUSE_MODE: bindings.text(release && env.EXITSLIDE_ABUSE_MODE !== 'enforce' ? 'observe' : 'enforce'),
+        ...(release ? { ABUSE_DATASET: bindings.analyticsEngineDataset({ name: 'exitslide_public_limits' }) } : {}),
         BACKEND: bindings.worker({
           worker: 'exitslide-backend',
         }),

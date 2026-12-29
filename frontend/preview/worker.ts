@@ -42,7 +42,7 @@ export default {
       ?? await handler.fetch(request, { context: {
       backend: fixtures,
       ratingLimiter: { limit: async () => ({ success: true }) },
-      publicSessionVisit: publicSessionVisit(request),
+      publicSessionVisit: await publicSessionVisit(request),
     } })
     const headers = new Headers(response.headers)
     for (const [name, value] of Object.entries(responseHeaders)) headers.set(name, value)
