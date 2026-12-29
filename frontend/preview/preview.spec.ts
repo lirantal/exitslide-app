@@ -37,3 +37,17 @@ test('fixture Session changes stay in the reviewer browser', async ({ page, brow
   await page.getByRole('button', { name: 'Reset samples' }).click()
   expect((await page.goto(shared))?.status()).toBe(404)
 })
+
+test('dashboard rows show owned session metrics including zero activity on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Speaker 1' }).click()
+  const first = page.getByRole('list', { name: 'Session metrics' })
+  await expect(first.getByRole('listitem')).toHaveText(['5.0/5 (1 rating)', '12 views', '7 slide clicks'])
+  await expect(page.getByRole('link', { name: 'Designing better feedback loops' })).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Speaker 2' }).click()
+  await expect(first.getByRole('listitem')).toHaveText(['No ratings', '0 views', '0 slide clicks'])
+  await page.getByRole('link', { name: 'Designing better feedback loops' }).click()
+  await expect(page.getByRole('heading', { name: 'Designing better feedback loops' })).toBeVisible()
+})

@@ -1,8 +1,8 @@
 import { actorHeader, engagementRangeSchema, sessionIdSchema, sessionInputSchema } from '@exitslide/contracts'
 import { drizzle } from 'drizzle-orm/d1'
 import { Hono } from 'hono'
-import { listRatings } from '../db/ratings'
-import { getEngagementReport } from '../db/engagement'
+import { getSessionRatingTotals, listRatings } from '../db/ratings'
+import { getEngagementReport, getSessionEngagementTotals } from '../db/engagement'
 import { createSession, getSession, listSessions, retireSession, updateSession } from '../db/sessions'
 import { recordProductEvent, type AnalyticsBindings } from '../analytics'
 
@@ -24,8 +24,29 @@ sessionRoutes.get('/', async (context) => {
   const cursor = sessionIdSchema.optional().safeParse(context.req.query('cursor'))
   if (!cursor.success) return context.json({ message: 'Invalid page cursor.' }, 422)
 
-  const page = await listSessions(drizzle(context.env.DB), context.get('owner'), cursor.data)
-  return page ? context.json(page) : context.json({ message: 'Page is no longer available.' }, 422)
+  const db = drizzle(context.env.DB)
+  const page = await listSessions(db, context.get('owner'), cursor.data)
+  if (!page) return context.json({ message: 'Page is no longer available.' }, 422)
+  if (!page.items.length || context.req.query('summary') !== '1') return context.json(page)
+
+  const ids = page.items.map(session => session.id)
+  const [ratings, engagement] = await Promise.allSettled([
+    getSessionRatingTotals(db, ids), getSessionEngagementTotals(db, ids),
+  ])
+  const ratingsById = new Map(ratings.status === 'fulfilled'
+    ? ratings.value.map(({ id, count, average }) => [id, { count, average }]) : [])
+  const engagementById = new Map(engagement.status === 'fulfilled'
+    ? engagement.value.map(({ id, visits, slideClicks }) => [id, { visits, slideClicks }]) : [])
+  return context.json({
+    ...page,
+    items: page.items.map(session => ({
+      ...session,
+      metrics: {
+        ratings: ratings.status === 'fulfilled' ? ratingsById.get(session.id) ?? { count: 0, average: null } : null,
+        engagement: engagement.status === 'fulfilled' ? engagementById.get(session.id) ?? { visits: 0, slideClicks: 0 } : null,
+      },
+    })),
+  })
 })
 
 sessionRoutes.post('/', async (context) => {

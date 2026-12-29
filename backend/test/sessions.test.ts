@@ -1,4 +1,4 @@
-import { actorHeader, sessionPageSchema, sessionSchema } from '@exitslide/contracts'
+import { actorHeader, sessionPageSchema, sessionSchema, sessionSummaryPageSchema } from '@exitslide/contracts'
 import { expect, test, vi } from 'vitest'
 import app from '../src/index'
 import { integrationDatabase } from './d1'
@@ -76,4 +76,41 @@ test('pages deterministically over timestamps shared by multiple Sessions', asyn
   const last = sessionPageSchema.parse(await (await request(next, owner)).json())
   expect(last.items.map(item => item.id)).toEqual(ids.slice(20))
   expect(last.nextCursor).toBeNull()
+})
+
+test('summarizes each owned session and keeps the list available if an aggregate fails', async () => {
+  const owner = 'user_summary'
+  const active = await create(owner)
+  const empty = await create(owner)
+  const privateSession = await create('user_other')
+  const db = database()
+  await db.batch([
+    ...[3, 4].map(score => db.prepare('INSERT INTO ratings VALUES (?, ?, ?, ?)')
+      .bind(active.id, crypto.randomUUID(), score, active.createdAt)),
+    db.prepare('INSERT INTO ratings VALUES (?, ?, ?, ?)')
+      .bind(privateSession.id, crypto.randomUUID(), 5, active.createdAt),
+    ...['visit', 'visit', 'slide_click'].map(type => db.prepare('INSERT INTO engagement_events VALUES (?, ?, ?, ?, NULL)')
+      .bind(crypto.randomUUID(), active.id, type, active.createdAt)),
+  ])
+  expect(sessionPageSchema.parse(await (await request(path, owner)).json()).items).toHaveLength(2)
+  const summary = path + '?summary=1'
+  expect((await request(summary)).status).toBe(401)
+  const page = sessionSummaryPageSchema.parse(await (await request(summary, owner)).json())
+  expect(page.items).toHaveLength(2)
+  expect(page.items).toEqual(expect.arrayContaining([
+    { ...active, metrics: { ratings: { count: 2, average: 3.5 }, engagement: { visits: 2, slideClicks: 1 } } },
+    { ...empty, metrics: { ratings: { count: 0, average: null }, engagement: { visits: 0, slideClicks: 0 } } },
+  ]))
+
+  const missingEngagement = {
+    prepare: (query: string) => {
+      if (query.includes('"engagement_events"')) throw new Error('Engagement query unavailable')
+      return db.prepare(query)
+    },
+  } as D1Database
+  const partial = await app.request(summary, { headers: { [actorHeader]: owner } }, { DB: missingEngagement })
+  expect(partial.status).toBe(200)
+  expect(sessionSummaryPageSchema.parse(await partial.json()).items).toContainEqual({
+    ...active, metrics: { ratings: { count: 2, average: 3.5 }, engagement: null },
+  })
 })

@@ -1,4 +1,4 @@
-import { analyticsContextSchema, deleteSessionInputSchema, engagementRangeSchema, engagementReportSchema, ratingPageSchema, sessionIdSchema, sessionInputSchema, sessionPageSchema, sessionSchema, type EngagementRange } from '@exitslide/contracts'
+import { analyticsContextSchema, deleteSessionInputSchema, engagementRangeSchema, engagementReportSchema, ratingPageSchema, sessionIdSchema, sessionInputSchema, sessionSchema, sessionSummaryPageSchema, type EngagementRange } from '@exitslide/contracts'
 import { redirect } from '@tanstack/react-router'
 import { createServerFn } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
@@ -16,9 +16,11 @@ const withCursor = (path: string, cursor?: string) => cursor ? path + '?cursor='
 
 export const listSessions = createServerFn({ method: 'GET' })
   .validator((value: unknown) => sessionIdSchema.optional().parse(value))
-  .handler(async ({ data, context }) =>
-    requestBackend(context.backend, withCursor('/sessions', data), sessionPageSchema, { owner: await requireOwner() }),
-  )
+  .handler(async ({ data, context }) => {
+    const query = new URLSearchParams({ summary: '1' })
+    if (data) query.set('cursor', data)
+    return requestBackend(context.backend, '/sessions?' + query, sessionSummaryPageSchema, { owner: await requireOwner() })
+  })
 
 export const loadSession = createServerFn({ method: 'GET' })
   .validator((value: unknown) => sessionIdSchema.parse(value))

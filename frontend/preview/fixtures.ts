@@ -66,6 +66,13 @@ function readSessions(request: Request): FixtureSession[] {
 
 const unavailable = () => Response.json({ message: 'Session unavailable.' }, { status: 404 })
 
+function engagementTotals(days: FixtureSession['days']) {
+  return days.reduce((sum, day) => ({
+    visits: sum.visits + day.visits,
+    slideClicks: sum.slideClicks + day.slideClicks,
+  }), { visits: 0, slideClicks: 0 })
+}
+
 export function createFixtures(request: Request) {
   const sessions = readSessions(request)
   let cookie: string | undefined
@@ -121,7 +128,17 @@ export function createFixtures(request: Request) {
       if (prefix !== 'sessions' || !isSpeaker(owner)) return unavailable()
       const ownedSessions = sessions.filter(row => row.owner === owner)
       if (!collection && method === 'GET') {
-        return Response.json({ items: ownedSessions.map(row => row.session), nextCursor: null })
+        const items = ownedSessions.map(({ session, ratings, days }) => {
+          if (url.searchParams.get('summary') !== '1') return session
+          return { ...session, metrics: {
+            ratings: {
+              count: ratings.length,
+              average: ratings.length ? ratings.reduce((sum, rating) => sum + rating.score, 0) / ratings.length : null,
+            },
+            engagement: engagementTotals(days),
+          } }
+        })
+        return Response.json({ items, nextCursor: null })
       }
       if (!collection && method === 'POST') {
         const input = sessionInputSchema.parse(await request.json())
@@ -139,11 +156,7 @@ export function createFixtures(request: Request) {
         if (!range.success) return Response.json({ message: 'Choose a valid UTC date range.' }, { status: 422 })
         const { from, to } = range.data
         const days = row.days.filter(({ date }) => (!from || from <= date) && (!to || date <= to))
-        const totals = days.reduce((sum, day) => ({
-          visits: sum.visits + day.visits,
-          slideClicks: sum.slideClicks + day.slideClicks,
-        }), { visits: 0, slideClicks: 0 })
-        return Response.json({ totals, days, countries: [] })
+        return Response.json({ totals: engagementTotals(days), days, countries: [] })
       }
       if (method === 'GET') return Response.json(row.session)
       if (method === 'PATCH') {

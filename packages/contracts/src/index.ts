@@ -63,6 +63,17 @@ const engagementCountsSchema = z.strictObject({
   visits: z.number().int().nonnegative(),
   slideClicks: z.number().int().nonnegative(),
 })
+export const sessionSummaryPageSchema = sessionPageSchema.extend({
+  items: z.array(sessionSchema.extend({
+    metrics: z.strictObject({
+      ratings: z.strictObject({
+        count: z.number().int().nonnegative(),
+        average: z.number().min(1).max(5).nullable(),
+      }).nullable(),
+      engagement: engagementCountsSchema.nullable(),
+    }).optional(),
+  })),
+})
 export const engagementReportSchema = z.strictObject({
   totals: engagementCountsSchema,
   days: z.array(engagementCountsSchema.extend({ date: engagementDateSchema })),
