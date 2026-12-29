@@ -10,6 +10,7 @@ export const sessions = sqliteTable('sessions', {
   ownerId: text('owner_id').notNull(),
   title: text().notNull(),
   slideUrl: text('slide_url').notNull(),
+  message: text(),
   createdAt: text('created_at').notNull(),
 }, (table) => [
   index('sessions_by_owner').on(table.ownerId, table.createdAt, table.id),

@@ -1,6 +1,7 @@
 import { sessionIdSchema } from '@exitslide/contracts'
 import { createFileRoute, Link, notFound, useRouter } from '@tanstack/react-router'
 import { RatingForm } from '../components/rating-form'
+import { SessionMessage } from '../components/session-message'
 import { Button, buttonVariants } from '../components/ui/button'
 import { Wordmark } from '../components/wordmark'
 import { loadPublicSession } from '../server/public-sessions'
@@ -54,6 +55,7 @@ function PublicSessionPage() {
             className={buttonVariants({ className: 'min-h-12 w-full' })}>Get slides</a>
         </div>
       </section>
+      {result.data.message && <SessionMessage message={result.data.message} />}
       <RatingForm key={sessionId} sessionId={sessionId} />
     </AttendeeScreen>
   )
