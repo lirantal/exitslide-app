@@ -47,11 +47,22 @@ test('speaker shares slides, receives one retried rating, edits and retires the 
     await expect(outsider.getByRole('link', { name: /Get slides/ })).toBeVisible()
 
     const publicPage = await attendee.newPage()
+    const submissions: Array<string | null> = []
+    let finishFirstSave!: () => void
+    const holdFirstSave = new Promise<void>(resolve => { finishFirstSave = resolve })
+    await publicPage.route('**/_serverFn/**', async route => {
+      if (route.request().method() !== 'POST') return route.continue()
+      submissions.push(route.request().postData())
+      if (submissions.length !== 1) return route.continue()
+      await holdFirstSave
+      await route.fetch()
+      await route.abort('failed')
+    })
     const publicResponse = await publicPage.goto(url)
     expect(publicResponse?.headers()['cache-control']).toBe('no-store')
     expect(await publicResponse?.text()).not.toContain('https://example.com/slides')
     await expect(publicPage.getByRole('link', { name: /Get slides/ })).toHaveAttribute('href', slidesPath)
-    await expect(publicPage.getByRole('button', { name: 'Submit rating' })).toBeDisabled()
+    await expect(publicPage.getByRole('button', { name: 'Submit rating' })).toHaveCount(0)
     expect((await attendee.request.get(url, { headers: { 'Sec-Purpose': 'prefetch' } })).ok()).toBe(true)
     const bot = await attendee.request.get(slidesPath, {
       headers: { 'User-Agent': 'Googlebot' }, maxRedirects: 0,
@@ -72,26 +83,28 @@ test('speaker shares slides, receives one retried rating, edits and retires the 
     await popup.close()
     await publicPage.bringToFront()
 
-    let lost = false
-    const submissions: Array<string | null> = []
-    await publicPage.route('**/_serverFn/**', async route => {
-      if (route.request().method() !== 'POST') return route.continue()
-      submissions.push(route.request().postData())
-      if (lost) return route.continue()
-      lost = true
-      await route.fetch()
-      await route.abort('failed')
-    })
-    const fourStars = publicPage.getByRole('radio', { name: '4 stars' })
+    const fourStars = publicPage.getByRole('button', { name: '4 stars' })
+    const fiveStars = publicPage.getByRole('button', { name: '5 stars' })
     await expect(fourStars).toBeEnabled()
-    await fourStars.press('Space')
-    await expect(fourStars).toBeChecked()
-    await publicPage.getByRole('button', { name: 'Submit rating' }).click()
+    await fourStars.focus()
+    await fiveStars.hover()
+    expect(submissions).toHaveLength(0)
+    try {
+      await fourStars.tap()
+      await expect(publicPage.getByRole('status')).toHaveText('Saving your rating…')
+      await expect(fourStars).toHaveAttribute('aria-pressed', 'true')
+      await expect(fiveStars).toBeDisabled()
+      await expect.poll(() => submissions.length).toBe(1)
+    } finally {
+      finishFirstSave()
+    }
     await expect(publicPage.getByRole('button', { name: 'Retry rating' })).toBeVisible()
-    await expect(publicPage.getByRole('radio', { name: '4 stars' })).toBeChecked()
-    await expect(publicPage.getByRole('radio', { name: '5 stars' })).toBeDisabled()
+    await expect(fourStars).toHaveAttribute('aria-pressed', 'true')
+    await expect(fiveStars).toBeDisabled()
     await publicPage.getByRole('button', { name: 'Retry rating' }).click()
     await expect(publicPage.getByRole('status')).toHaveText('Thanks for your feedback.')
+    await expect(fourStars).toBeDisabled()
+    await expect(fourStars).toHaveAttribute('aria-pressed', 'true')
     expect(submissions).toHaveLength(2)
     expect(submissions[1]).toBe(submissions[0])
 
@@ -130,8 +143,6 @@ test('speaker shares slides, receives one retried rating, edits and retires the 
 
     await expect(fourStars).toBeEnabled()
     await fourStars.press('Space')
-    await expect(fourStars).toBeChecked()
-    await publicPage.getByRole('button', { name: 'Submit rating' }).click()
     await expect(publicPage.getByRole('alert')).toHaveText('Session unavailable.')
     const retired = await publicPage.reload()
     expect(retired?.status()).toBe(404)

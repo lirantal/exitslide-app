@@ -41,9 +41,10 @@ test('loads the public-page analytics module once and excludes the dashboard', a
     await expect.poll(() => attendeeLoads).toBe(1)
     await expect(attendee.locator('#exitslide-web-analytics')).toHaveCount(1)
     // A rerender of the rating form must not inject a second copy.
-    const rating = attendee.getByRole('radio', { name: '4 stars' })
+    const rating = attendee.getByRole('button', { name: '4 stars' })
     await expect(rating).toBeEnabled()
-    await rating.press('Space')
+    await rating.click()
+    await expect(attendee.getByRole('status')).toHaveText('Thanks for your feedback.')
     expect(attendeeLoads).toBe(1)
     expect(await attendee.context().cookies()).toEqual([])
     expect(await attendee.evaluate(() => Object.keys(localStorage))).toEqual([])

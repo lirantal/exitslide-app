@@ -75,14 +75,13 @@ test('live WorkOS speakers can publish, view private feedback, retire, and sign 
     await attachLiveNetwork(attendee, origin)
     await attendee.goto(publicUrl)
     await expect(attendee.getByRole('link', { name: /Get slides/ })).toHaveAttribute('href', slidesPath)
-    await expect(attendee.getByRole('button', { name: 'Submit rating' })).toBeDisabled()
+    await expect(attendee.getByRole('button', { name: 'Submit rating' })).toHaveCount(0)
     const firstSlides = await attendee.request.get(origin + slidesPath, { maxRedirects: 0 })
     expect(firstSlides.status()).toBe(302)
     expect(firstSlides.headers().location).toBe('https://example.com/slides')
-    const fourStars = attendee.getByRole('radio', { name: '4 stars' })
+    const fourStars = attendee.getByRole('button', { name: '4 stars' })
     await expect(fourStars).toBeEnabled()
     await fourStars.press('Space')
-    await attendee.getByRole('button', { name: 'Submit rating' }).click()
     await expect(attendee.getByRole('status')).toHaveText('Thanks for your feedback.')
 
     step = 'enforce private feedback across WorkOS speakers'
@@ -115,7 +114,6 @@ test('live WorkOS speakers can publish, view private feedback, retire, and sign 
     sessionMayExist = false
     await expect(fourStars).toBeEnabled()
     await fourStars.press('Space')
-    await attendee.getByRole('button', { name: 'Submit rating' }).click()
     await expect(attendee.getByRole('alert')).toHaveText('Session unavailable.')
     expect((await attendee.reload())?.status()).toBe(404)
 
